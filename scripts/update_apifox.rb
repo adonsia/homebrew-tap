@@ -27,7 +27,10 @@ class ApifoxUpdater
   def command(*args, check: true, chdir: nil)
     options = chdir ? { chdir: chdir } : {}
     stdout, stderr, status = Open3.capture3(*args, **options)
-    raise "#{args.first} failed: #{stderr.empty? ? stdout : stderr}" if check && !status.success?
+    if check && !status.success?
+      output = stderr.empty? ? stdout : stderr
+      raise "#{args.first} failed: #{output}"
+    end
 
     Result.new(stdout, stderr, status.exitstatus)
   end
@@ -94,7 +97,8 @@ class ApifoxUpdater
     raise "Unexpected npm tarball URL" if metadata.fetch("dist").fetch("tarball") != url
 
     archive = download(url)
-    integrity = "sha512-#{[Digest::SHA512.digest(archive)].pack("m0")}"
+    digest = [Digest::SHA512.digest(archive)].pack("m0")
+    integrity = "sha512-#{digest}"
     raise "npm tarball integrity mismatch" if metadata.fetch("dist").fetch("integrity") != integrity
 
     # Only package.json is needed to resolve the lock. Never extract archive paths or links.
